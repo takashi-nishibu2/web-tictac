@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>三目並べ vs 最強AI</title>
+    Term
     <style>
         /* デザイン（CSS） */
         body {
-            font-family: 'Arial', sans-serif;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -18,27 +19,29 @@
         }
 
         h1 { color: #333; margin-bottom: 10px; }
-        p { color: #666; margin-bottom: 20px; }
+        p { color: #666; margin-top: 0; margin-bottom: 20px; }
 
         .status {
             margin-bottom: 20px;
-            font-size: 1.5rem;
+            font-size: 1.4rem;
             font-weight: bold;
+            height: 1.5rem;
             color: #333;
-            height: 2rem;
         }
 
+        /* ゲーム盤のグリッド */
         .board {
             display: grid;
             grid-template-columns: repeat(3, 100px);
             grid-template-rows: repeat(3, 100px);
-            gap: 8px;
+            gap: 10px;
             background-color: #bdc3c7;
-            padding: 8px;
+            padding: 10px;
             border-radius: 12px;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
         }
 
+        /* 各マス目 */
         .cell {
             width: 100px;
             height: 100px;
@@ -50,16 +53,23 @@
             font-weight: bold;
             cursor: pointer;
             border-radius: 8px;
-            transition: all 0.2s;
+            transition: background-color 0.2s, transform 0.1s;
         }
 
-        .cell:hover { background-color: #ecf0f1; }
-        .cell.taken { cursor: not-allowed; }
+        .cell:hover {
+            background-color: #ecf0f1;
+        }
 
-        /* XとOの色 */
+        /* クリックした時の沈み込み演出 */
+        .cell:active {
+            transform: scale(0.95);
+        }
+
+        /* XとOの色分け */
         .cell.x { color: #e74c3c; } /* プレイヤーは赤 */
         .cell.o { color: #3498db; } /* AIは青 */
 
+        /* リセットボタン */
         .reset-btn {
             margin-top: 30px;
             padding: 12px 30px;
@@ -72,30 +82,164 @@
             transition: background-color 0.2s;
         }
 
-        .reset-btn:hover { background-color: #34495e; }
+        .reset-btn:hover {
+            background-color: #34495e;
+        }
     </style>
 </head>
 <body>
 
-    <h1>三目並べ</h1>
-    <p>あなたは <b>X</b>、AIは <b>O</b> です</p>
+    <h1>三目並べ 最強AI版</h1>
+    <p>あなたは <b style="color:#e74c3c">X</b>、AIは <b style="color:#3498db">O</b> です</p>
     <div class="status" id="status">あなたの番です</div>
 
     <div class="board" id="board">
-        <div classclassList="cell" data-index="0"></div>
-        <div classclassList="cell" data-index="1"></div>
-        <div classclassList="cell" data-index="2"></div>
-        <div classclassList="cell" data-index="3"></div>
-        <div classclassList="cell" data-index="4"></div>
-        <div classclassList="cell" data-index="5"></div>
-        <div classclassList="cell" data-index="6"></div>
-        <div classclassList="cell" data-index="7"></div>
-        <div classclassList="cell" data-index="8"></div>
+        <!-- 9つのマス目 -->
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
     </div>
 
-    <!-- HTMLの修正: クラス名のタイポを直して、セルを正しく定義 -->
+    <button class="reset-btn" onclick="resetGame()">ゲームをリセット</button>
+
     <script>
-        // 再度、HTML構造をクリーンに作り直したJavaScriptコードです
+        /* ゲームのロジック（JavaScript） */
+        const statusElement = document.getElementById('status');
+        const cells = document.querySelectorAll('.cell');
+        let board = ["", "", "", "", "", "", "", "", ""];
+        let gameActive = true;
+        const HUMAN = "X";
+        const AI = "O";
+
+        const winPatterns = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // 横
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // 縦
+            [0, 4, 8], [2, 4, 6]             // 斜め
+        ];
+
+        // セルをクリックした時の動き
+        cells.forEach(cell => {
+            cell.addEventListener('click', () => {
+                const index = cell.getAttribute('data-index');
+                if (board[index] === "" && gameActive) {
+                    makeMove(index, HUMAN);
+                    if (gameActive) {
+                        statusElement.innerText = "AIが考えています...";
+                        // AIの思考時間を少し作る
+                        setTimeout(aiMove, 600);
+                    }
+                }
+            });
+        });
+
+        // 駒を置く処理
+        function makeMove(index, player) {
+            board[index] = player;
+            cells[index].innerText = player;
+            cells[index].classList.add(player.toLowerCase());
+            checkResult();
+        }
+
+        // 勝敗判定
+        function checkResult() {
+            let winner = checkWinner(board);
+            if (winner === HUMAN) {
+                statusElement.innerText = "あなたの勝利！";
+                gameActive = false;
+            } else if (winner === AI) {
+                statusElement.innerText = "AIの勝利...";
+                gameActive = false;
+            } else if (!board.includes("")) {
+                statusElement.innerText = "引き分けです";
+                gameActive = false;
+            } else {
+                // 次のプレイヤーを表示
+                const nextPlayer = board.filter(x => x !== "").length % 2 === 0 ? HUMAN : AI;
+                statusElement.innerText = (nextPlayer === HUMAN) ? "あなたの番です" : "AIの番です";
+            }
+        }
+
+        // 勝敗のロジック（配列を渡して判定）
+        function checkWinner(currentBoard) {
+            for (let pattern of winPatterns) {
+                const [a, b, c] = pattern;
+                if (currentBoard[a] && 
+                    currentBoard[a] === currentBoard[b] && 
+                    currentBoard[a] === currentBoard[c]) {
+                    return currentBoard[a];
+                }
+            }
+            return null;
+        }
+
+        // --- AI ロジック (Minimax Algorithm) ---
+
+        function aiMove() {
+            if (!gameActive) return;
+            let bestScore = -Infinity;
+            let move;
+
+            for (let i = 0; i < 9; i++) {
+                if (board[i] === "") {
+                    board[i] = AI;
+                    let score = minimax(board, 0, false);
+                    board[i] = "";
+                    if (score > bestScore) {
+                        bestScore = score;
+                        move = i;
+                    }
+                }
+            }
+            makeMove(move, AI);
+        }
+
+        function minimax(currentBoard, depth, isMaximizing) {
+            let winner = checkWinner(currentBoard);
+            if (winner === AI) return 10 - depth;
+            if (winner === HUMAN) return depth - 10;
+            if (!currentBoard.includes("")) return 0;
+
+            if (isMaximizing) {
+                let bestScore = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (currentBoard[i] === "") {
+                        currentBoard[i] = AI;
+                        let score = minimax(currentBoard, depth + 1, false);
+                        currentBoard[i] = "";
+                        bestScore = Math.max(score, bestScore);
+                    }
+                }
+                return bestScore;
+            } else {
+                let bestScore = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (currentBoard[i] === "") {
+                        currentBoard[i] = HUMAN;
+                        let score = minimax(currentBoard, depth + 1, true);
+                        currentBoard[i] = "";
+                        bestScore = Math.min(score, bestScore);
+                    }
+                }
+                return bestScore;
+            }
+        }
+
+        // ゲームのリセット
+        function resetGame() {
+            board = ["", "", "", "", "", "", "", "", ""];
+            gameActive = true;
+            statusElement.innerText = "あなたの番です";
+            cells.forEach(cell => {
+                cell.innerText = "";
+                cell.className = 'cell';
+            });
+        }
     </script>
 </body>
 </html>
